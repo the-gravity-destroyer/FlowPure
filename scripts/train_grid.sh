@@ -3,11 +3,18 @@
 # Bricht ein Lauf ab, macht das nächste Starten des Skripts dort weiter (Resume über <name>.pth);
 # fertige Läufe (<name>_<letzter Snapshot>.pth vorhanden) werden übersprungen.
 #
-# Aufruf aus dem FlowPure-Root:
-#   bash scripts/train_grid.sh
+# Aufruf aus dem FlowPure-Root, optional mit Architektur(en) als Argument (Default: beide):
+#   bash scripts/train_grid.sh                # resnet + densenet
+#   bash scripts/train_grid.sh resnet         # z.B. tks-leitstand-01
+#   bash scripts/train_grid.sh densenet       # z.B. tks-leitstand-05
 # Im Hintergrund (übersteht Logout):
-#   nohup bash scripts/train_grid.sh > logs/grid.log 2>&1 &
+#   nohup bash scripts/train_grid.sh resnet > logs/grid_resnet.log 2>&1 &
 set -uo pipefail
+
+for a in "$@"; do
+    [[ "$a" == resnet || "$a" == densenet ]] || { echo "Unbekannte Architektur: $a (resnet/densenet)"; exit 2; }
+done
+[[ $# -gt 0 ]] && ARCHS="$*"
 
 DATA_DIR="${DATA_DIR:-/home/leonis/project_datasets}"
 CKPT_ROOT="${CKPT_ROOT:-checkpoints/classifier}"

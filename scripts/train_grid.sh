@@ -40,7 +40,10 @@ CKPT_ROOT="${CKPT_ROOT:-checkpoints/classifier}"
 OUT_DIR="${OUT_DIR:-resources/checkpoints/flowpure_pgd}"
 MAX_STEPS="${MAX_STEPS:-300001}"
 SNAPSHOT_FREQ="${SNAPSHOT_FREQ:-20000}"
-GRAD_ACCUM="${GRAD_ACCUM:-1}"          # bei OOM (z.B. TinyImageNet 64x64): GRAD_ACCUM=2
+# Micro-Batches pro Optimizer-Step (effektive Batch bleibt 64). TinyImageNet (64x64) passt mit
+# Batch 64 nicht in 24 GB (RTX 4090) -> dort 2 x 32. Bei weiterem OOM: GRAD_ACCUM_TINY=4
+GRAD_ACCUM="${GRAD_ACCUM:-1}"
+GRAD_ACCUM_TINY="${GRAD_ACCUM_TINY:-2}"
 ARCHS=(${ARCHS:-resnet densenet})
 DATASETS=(${DATASETS:-cifar10 tiny_imagenet gtsrb})
 
@@ -77,11 +80,14 @@ for ds in "${DATASETS[@]}"; do
         resume=()
         [[ -f "$OUT_DIR/${name}.pth" ]] && resume=(--resume "$OUT_DIR/${name}.pth")
 
-        echo "[START] $name  $(date '+%F %T')  classifier=$clf ${resume[*]}"
+        accum=$GRAD_ACCUM
+        [[ "$ds" == tiny_imagenet ]] && accum=$GRAD_ACCUM_TINY
+
+        echo "[START] $name  $(date '+%F %T')  grad_accum=$accum  classifier=$clf ${resume[*]}"
         python scripts/train_flowpure_custom.py \
             --dataset "$ds" --classifier "$clf" --data_dir "$DATA_DIR" \
             --max_steps "$MAX_STEPS" --snapshot_freq "$SNAPSHOT_FREQ" \
-            --grad_accum "$GRAD_ACCUM" --out_dir "$OUT_DIR" "${resume[@]}" \
+            --grad_accum "$accum" --out_dir "$OUT_DIR" "${resume[@]}" \
             >> "logs/${name}.log" 2>&1
         rc=$?
         if [[ $rc -ne 0 ]]; then

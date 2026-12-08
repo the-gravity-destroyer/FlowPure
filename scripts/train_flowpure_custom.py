@@ -12,49 +12,32 @@ Geändert gegenüber dem Original:
   - 64x64 (TinyImageNet): gleiche Config, nur data.image_size = 64
   - Checkpoint-Name <dataset>_<arch>, Resume-Option
 
-Aufruf (aus dem FlowPure-Root; kein PYTHONPATH nötig, PROJECT_ROOT unten anpassen):
+Classifier liegt unter models/classifier/, der Dataloader unter data/ (beides in diesem Repo).
+
+Aufruf (aus dem FlowPure-Root; kein PYTHONPATH nötig):
   python scripts/train_flowpure_custom.py --dataset cifar10 \
       --classifier /pfad/zu/resnet.ckpt/<timestamp>/last.ckpt --data_dir /home/leonis/project_datasets
 """
 from __future__ import annotations
 
 import argparse
-import importlib
 import os
 import sys
 import time
-import types
 from pathlib import Path
 
-PROJECT_ROOT = "/home/leonis/projects/fm_attack_detector/fm_attack_detector"
-FLOWPURE_ROOT = Path(__file__).resolve().parent
-if FLOWPURE_ROOT.name == "scripts":  # Skript liegt in FlowPure/scripts/
-    FLOWPURE_ROOT = FLOWPURE_ROOT.parent
-
-# Nur FlowPure in den Suchpfad. Dein Projekt darf NICHT in sys.path: FlowPures `models/` ist ein
-# Namespace-Paket (ohne __init__.py), dein `models/` ein reguläres -> deins würde immer gewinnen.
+# FlowPure-Root in den Suchpfad (Skript liegt in FlowPure/scripts/)
+FLOWPURE_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(FLOWPURE_ROOT))
-sys.path = [p for p in sys.path if Path(p or ".").resolve() != Path(PROJECT_ROOT).resolve()]
 
 import torch
 import torchcfm
 
 import attacks.batch_attacks as attacks
 import score_sde.models.utils as mutils
+from data.dataloader import DataModuleFactory
+from models.classifier.classifier import Classifier
 from utils import RevDiff
-
-
-def _alias_package(alias: str, pkg_dir: Path):
-    """Registriert einen Ordner deines Projekts unter eigenem Namen (relative Imports funktionieren)."""
-    pkg = types.ModuleType(alias)
-    pkg.__path__ = [str(pkg_dir)]
-    sys.modules[alias] = pkg
-
-
-_alias_package("project_classifier", Path(PROJECT_ROOT) / "models" / "classifier")
-_alias_package("project_data", Path(PROJECT_ROOT) / "data")
-Classifier = importlib.import_module("project_classifier.classifier").Classifier
-DataModuleFactory = importlib.import_module("project_data.dataloader").DataModuleFactory
 
 IMAGE_SIZE = {"cifar10": 32, "gtsrb": 32, "tiny_imagenet": 64}
 

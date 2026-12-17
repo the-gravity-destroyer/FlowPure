@@ -76,11 +76,13 @@ def build_attack(args, classifier, detector, threshold: float | None):
 
     if threshold is None:
         raise ValueError("Joint attacks require a calibrated threshold file")
+    # auto: FGSM ohne Zufallsstart (wie JointFGSM und die Joint-Configs des Hauptprojekts), sonst mit
+    random_start = {"on": True, "off": False}.get(args.random_start, args.attack != "joint_fgsm")
     attack = JOINT_ATTACKS[args.attack](
         classifier, detector, detector_threshold=threshold, epsilon=eps, alpha=alpha, steps=steps,
         lambda_detector=args.lambda_detector, detector_margin=args.detector_margin,
         targeted=args.targeted, target_strategy=args.target_strategy, confidence=args.confidence,
-        restarts=args.restarts, random_start=not args.no_random_start, seed=args.seed,
+        restarts=args.restarts, random_start=random_start, seed=args.seed,
     )
     return attack, {
         "attack": args.attack, "epsilon": eps, "alpha": attack.alpha, "steps": attack.steps,
@@ -266,7 +268,8 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--targeted", action="store_true")
     p.add_argument("--target_strategy", choices=("random", "next", "least_likely"), default="next")
     p.add_argument("--confidence", type=float, default=0.0)
-    p.add_argument("--no_random_start", action="store_true")
+    p.add_argument("--random_start", choices=("auto", "on", "off"), default="auto",
+                   help="auto: off for joint_fgsm, on for joint_pgd/joint_apgd (as in the main project)")
     p.add_argument("--experiment_name", default=None)
     p.add_argument("--output_dir", default=None)
     p.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")

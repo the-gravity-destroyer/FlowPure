@@ -7,7 +7,8 @@
 # Aufteilung wie beim Training: tks-leitstand-01 -> resnet, tks-leitstand-05 -> densenet.
 # Stärkere Joint-Angriffe (Sensitivität, getrennt von der Haupttabelle):
 #   OUT_ROOT=evaluation/flowpure_strong THRESHOLD_DIR=evaluation/flowpure/thresholds \
-#   ATTACKS="joint_fgsm joint_pgd joint_apgd" JOINT_STEPS=100 JOINT_LAMBDA=inv_tau bash scripts/eval_grid.sh
+#   ATTACKS=joint_pgd  JOINT_STEPS=300  JOINT_RESTARTS=2 JOINT_ALPHA=0.000392156862745098 bash scripts/eval_grid.sh  # 0.1/255
+#   (gleiche OUT_ROOT/THRESHOLD_DIR) ATTACKS=joint_apgd JOINT_STEPS=1000 JOINT_RESTARTS=1 bash scripts/eval_grid.sh
 # Aufruf aus dem FlowPure-Root:
 #   bash scripts/eval_grid.sh
 #   ATTACKS="pgd joint_pgd" DATASETS=cifar10 SUBSET_SIZE=16 bash scripts/eval_grid.sh   # Smoke-Test
@@ -42,6 +43,7 @@ SEED="${SEED:-42}"
 # Joint-Angriffe wie in der Joint-Config des Hauptprojekts (eot_samples=1: FlowPure ist deterministisch)
 JOINT_STEPS="${JOINT_STEPS:-20}"
 JOINT_RESTARTS="${JOINT_RESTARTS:-2}"
+JOINT_ALPHA="${JOINT_ALPHA:-0.00784313725490196}"         # 2/255, nur joint_pgd (APGD ist adaptiv)
 JOINT_LAMBDA="${JOINT_LAMBDA:-1.0}"                       # oder inv_tau (= 1/Schwellwert)
 THRESHOLD_DIR="${THRESHOLD_DIR:-$OUT_ROOT/thresholds}"    # vorhandene Schwellwerte wiederverwenden
 
@@ -71,6 +73,7 @@ for ds in "${DATASETS[@]}"; do
             extra=()
             [[ "$attack" == joint_pgd || "$attack" == joint_apgd ]] && \
                 extra=(--steps "$JOINT_STEPS" --restarts "$JOINT_RESTARTS")
+            [[ "$attack" == joint_pgd ]] && extra+=(--alpha "$JOINT_ALPHA")
             [[ "$attack" == joint_* ]] && extra+=(--lambda_detector "$JOINT_LAMBDA")
 
             echo "[START] $name $attack  $(date '+%F %T')"

@@ -5,6 +5,9 @@
 # Fertige Schritte (Schwellwert-Datei bzw. *_summary.csv vorhanden) werden übersprungen.
 #
 # Aufteilung wie beim Training: tks-leitstand-01 -> resnet, tks-leitstand-05 -> densenet.
+# Stärkere Joint-Angriffe (Sensitivität, getrennt von der Haupttabelle):
+#   OUT_ROOT=evaluation/flowpure_strong THRESHOLD_DIR=evaluation/flowpure/thresholds \
+#   ATTACKS="joint_fgsm joint_pgd joint_apgd" JOINT_STEPS=100 JOINT_LAMBDA=inv_tau bash scripts/eval_grid.sh
 # Aufruf aus dem FlowPure-Root:
 #   bash scripts/eval_grid.sh
 #   ATTACKS="pgd joint_pgd" DATASETS=cifar10 SUBSET_SIZE=16 bash scripts/eval_grid.sh   # Smoke-Test
@@ -39,6 +42,8 @@ SEED="${SEED:-42}"
 # Joint-Angriffe wie in der Joint-Config des Hauptprojekts (eot_samples=1: FlowPure ist deterministisch)
 JOINT_STEPS="${JOINT_STEPS:-20}"
 JOINT_RESTARTS="${JOINT_RESTARTS:-2}"
+JOINT_LAMBDA="${JOINT_LAMBDA:-1.0}"                       # oder inv_tau (= 1/Schwellwert)
+THRESHOLD_DIR="${THRESHOLD_DIR:-$OUT_ROOT/thresholds}"    # vorhandene Schwellwerte wiederverwenden
 
 mkdir -p logs
 failed=()
@@ -46,7 +51,7 @@ failed=()
 for ds in "${DATASETS[@]}"; do
     for arch in "${ARCHS[@]}"; do
         name="${ds}_${arch}"
-        threshold="$OUT_ROOT/thresholds/threshold_${name}_velocity_fpr0.05.yaml"
+        threshold="$THRESHOLD_DIR/threshold_${name}_velocity_fpr0.05.yaml"
         log="logs/eval_${name}.log"
 
         if [[ ! -f "$threshold" ]]; then
@@ -66,6 +71,7 @@ for ds in "${DATASETS[@]}"; do
             extra=()
             [[ "$attack" == joint_pgd || "$attack" == joint_apgd ]] && \
                 extra=(--steps "$JOINT_STEPS" --restarts "$JOINT_RESTARTS")
+            [[ "$attack" == joint_* ]] && extra+=(--lambda_detector "$JOINT_LAMBDA")
 
             echo "[START] $name $attack  $(date '+%F %T')"
             if python scripts/eval_flowpure.py --dataset "$ds" --arch "$arch" --attack "$attack" \

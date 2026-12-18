@@ -62,6 +62,11 @@ def load_threshold(path: Path, *, dataset: str, arch: str, classifier: Path, flo
     return payload
 
 
+def lambda_value(text: str) -> float | str:
+    """Float, or "inv_tau" for lambda = 1 / threshold (detector term becomes max(0, score/tau - 1))."""
+    return text if text == "inv_tau" else float(text)
+
+
 def build_attack(args, classifier, detector, threshold: float | None):
     eps, alpha = args.epsilon, args.alpha
     steps = args.steps if args.steps is not None else (1 if args.attack.endswith("fgsm") else 10)
@@ -78,9 +83,10 @@ def build_attack(args, classifier, detector, threshold: float | None):
         raise ValueError("Joint attacks require a calibrated threshold file")
     # auto: FGSM ohne Zufallsstart (wie JointFGSM und die Joint-Configs des Hauptprojekts), sonst mit
     random_start = {"on": True, "off": False}.get(args.random_start, args.attack != "joint_fgsm")
+    lambda_detector = 1.0 / threshold if args.lambda_detector == "inv_tau" else args.lambda_detector
     attack = JOINT_ATTACKS[args.attack](
         classifier, detector, detector_threshold=threshold, epsilon=eps, alpha=alpha, steps=steps,
-        lambda_detector=args.lambda_detector, detector_margin=args.detector_margin,
+        lambda_detector=lambda_detector, detector_margin=args.detector_margin,
         targeted=args.targeted, target_strategy=args.target_strategy, confidence=args.confidence,
         restarts=args.restarts, random_start=random_start, seed=args.seed,
     )
@@ -263,7 +269,8 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--alpha", type=float, default=2 / 255)
     p.add_argument("--steps", type=int, default=None, help="Default: 1 for (joint_)fgsm, else 10")
     p.add_argument("--restarts", type=int, default=1)
-    p.add_argument("--lambda_detector", type=float, default=1.0)
+    p.add_argument("--lambda_detector", type=lambda_value, default=1.0,
+                   help="Weight of the detector term, or inv_tau for 1/threshold")
     p.add_argument("--detector_margin", type=float, default=0.0)
     p.add_argument("--targeted", action="store_true")
     p.add_argument("--target_strategy", choices=("random", "next", "least_likely"), default="next")
